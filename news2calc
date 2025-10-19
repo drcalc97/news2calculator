@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NEWS2 Calculator</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --card:#121935;
+      --muted:#8ea0c9;
+      --text:#e8eeff;
+      --accent:#5aa9ff;
+      --danger:#ff5a5a;
+      --ok:#3ddc97;
+      --warn:#ffd166;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --radius:16px;
+    }
+    html,body{height:100%}
+    body{
+      margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% 10%, #1b2450 0%, #0b1020 60%), var(--bg);
+      color:var(--text); display:flex; align-items:center; justify-content:center; padding:24px;
+    }
+    .container{max-width:1100px; width:100%;}
+    .header{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px}
+    h1{font-size:clamp(20px, 2.5vw, 32px); margin:0; letter-spacing:.2px}
+    .pill{font-size:12px; color:#0b1020; background:var(--ok); padding:6px 10px; border-radius:999px; font-weight:600}
+
+    .grid{display:grid; grid-template-columns: repeat(12, 1fr); gap:16px}
+    .card{grid-column: span 12; background:linear-gradient(180deg, rgba(255,255,255,.04), transparent 120%), var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:18px}
+    @media (min-width: 880px){
+      .left{grid-column: span 8}
+      .right{grid-column: span 4}
+    }
+    .card h2{font-size:18px; margin:0 0 10px 0}
+    .sub{color:var(--muted); font-size:13px; margin-bottom:14px}
+
+    .row{display:grid; grid-template-columns: 1fr 140px; gap:12px; align-items:center; padding:8px 0; border-bottom:1px dashed rgba(255,255,255,.08)}
+    .row:last-child{border-bottom:none}
+    label{font-size:14px}
+    input[type="number"], select{width:100%; padding:10px 12px; border-radius:12px; border:1px solid rgba(255,255,255,.08); background:#0e1430; color:var(--text); outline:none}
+    input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button{appearance:none; margin:0}
+    .hint{font-size:12px; color:var(--muted)}
+    .inline{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+    .switch{position:relative; display:inline-block; width:52px; height:28px}
+    .switch input{opacity:0; width:0; height:0}
+    .slider{position:absolute; cursor:pointer; inset:0; background:#2a335c; transition:.2s; border-radius:999px}
+    .slider:before{content:""; position:absolute; height:22px; width:22px; left:3px; top:3px; background:white; border-radius:50%; transition:.2s}
+    input:checked + .slider{background:var(--accent)}
+    input:checked + .slider:before{transform:translateX(24px)}
+
+    .score-box{display:flex; gap:12px; align-items:center; margin:12px 0}
+    .score{font-weight:800; font-size:44px; line-height:1; padding:8px 16px; border-radius:12px; background:#0e1430}
+    .badge{font-weight:700; padding:8px 12px; border-radius:999px}
+    .low{background:rgba(61,220,151,.15); color:var(--ok)}
+    .med{background:rgba(255,209,102,.15); color:var(--warn)}
+    .high{background:rgba(255,90,90,.15); color:var(--danger)}
+
+    .chips{display:flex; flex-wrap:wrap; gap:8px}
+    .chip{font-size:12px; padding:6px 10px; border:1px solid rgba(255,255,255,.12); border-radius:999px; color:var(--muted)}
+
+    .btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:8px}
+    .btn{cursor:pointer; background:var(--accent); color:#041026; border:none; padding:10px 14px; border-radius:12px; font-weight:700; box-shadow:var(--shadow)}
+    .btn.secondary{background:#25305c; color:var(--text)}
+
+    .foot{font-size:12px; color:var(--muted); margin-top:10px}
+    .err{color:var(--danger); font-size:12px}
+    .param-score{font-size:12px; color:var(--muted)}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>National Early Warning Score <span class="pill">NEWS2</span></h1>
+      <div class="inline" title="Use Scale 2 for patients with hypercapnic respiratory failure (e.g., some COPD).">
+        <span class="hint">SpO₂ Scale 1</span>
+        <label class="switch">
+          <input id="scaleToggle" type="checkbox" />
+          <span class="slider"></span>
+        </label>
+        <span class="hint">Scale 2</span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <section class="card left">
+        <h2>Enter observations</h2>
+        <p class="sub">All fields accept whole numbers; temperature accepts decimals. Units shown by each field.</p>
+
+        <div class="row">
+          <label for="rr">Respiratory rate <span class="hint">(breaths/min)</span></label>
+          <input id="rr" type="number" min="0" inputmode="numeric" placeholder="e.g., 18" />
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="spo2">Oxygen saturation <span class="hint">(%)</span></label>
+            <div class="hint">Scale <span id="scaleName">1</span> active</div>
+          </div>
+          <input id="spo2" type="number" min="0" max="100" inputmode="numeric" placeholder="e.g., 96" />
+        </div>
+
+        <div class="row">
+          <label for="o2">Supplemental oxygen</label>
+          <select id="o2">
+            <option value="no" selected>No</option>
+            <option value="yes">Yes</option>
+          </select>
+        </div>
+
+        <div class="row">
+          <label for="temp">Temperature <span class="hint">(°C)</span></label>
+          <input id="temp" type="number" step="0.1" min="20" max="45" placeholder="e.g., 37.0" />
+        </div>
+
+        <div class="row">
+          <label for="sbp">Systolic BP <span class="hint">(mmHg)</span></label>
+          <input id="sbp" type="number" min="0" inputmode="numeric" placeholder="e.g., 120" />
+        </div>
+
+        <div class="row">
+          <label for="hr">Heart rate <span class="hint">(beats/min)</span></label>
+          <input id="hr" type="number" min="0" inputmode="numeric" placeholder="e.g., 80" />
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="loc">Consciousness</label>
+            <div class="hint">AVPU + new confusion</div>
+          </div>
+          <div>
+            <select id="loc">
+              <option value="A" selected>Alert</option>
+              <option value="V">Voice</option>
+              <option value="P">Pain</option>
+              <option value="U">Unresponsive</option>
+            </select>
+            <div class="inline" style="margin-top:8px">
+              <input id="confusion" type="checkbox" />
+              <label for="confusion" class="hint">New confusion (C)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="btns">
+          <button class="btn" id="calc">Calculate NEWS2</button>
+          <button class="btn secondary" id="reset">Reset</button>
+          <button class="btn secondary" id="print">Print</button>
+        </div>
+        <div id="errors" class="err" role="alert" aria-live="polite"></div>
+      </section>
+
+      <aside class="card right">
+        <h2>Result</h2>
+        <div class="score-box">
+          <div id="total" class="score">0</div>
+          <div id="band" class="badge low">Low risk</div>
+        </div>
+        <div class="chips" id="breakdown">
+          <!-- Parameter chips inserted here -->
+        </div>
+        <p class="param-score" id="flag">No individual parameter scores 3.</p>
+        <h3 style="margin-top:18px; font-size:14px">Suggested escalation</h3>
+        <ul id="actions" class="hint" style="padding-left:18px; margin-top:6px">
+          <li>Score 0–4: Ward-based monitoring; minimum 12-hourly obs.</li>
+          <li>Score 5–6 or any individual 3: Urgent review by clinician/Team.</li>
+          <li>Score ≥7: Emergency review – consider critical care.</li>
+        </ul>
+        <p class="foot">This tool implements the Royal College of Physicians NEWS2 scoring rules, including SpO₂ Scale 2 for hypercapnic respiratory failure. It is an aid, not a substitute for clinical judgement.</p>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const els = {
+      rr: document.getElementById('rr'),
+      spo2: document.getElementById('spo2'),
+      o2: document.getElementById('o2'),
+      temp: document.getElementById('temp'),
+      sbp: document.getElementById('sbp'),
+      hr: document.getElementById('hr'),
+      loc: document.getElementById('loc'),
+      confusion: document.getElementById('confusion'),
+      calc: document.getElementById('calc'),
+      reset: document.getElementById('reset'),
+      print: document.getElementById('print'),
+      total: document.getElementById('total'),
+      band: document.getElementById('band'),
+      breakdown: document.getElementById('breakdown'),
+      flag: document.getElementById('flag'),
+      errors: document.getElementById('errors'),
+      scaleToggle: document.getElementById('scaleToggle'),
+      scaleName: document.getElementById('scaleName'),
+    };
+
+    const clampNum = (v) => (v==="" || v===null || Number.isNaN(+v)) ? null : +v;
+
+    function scoreRR(v){
+      if(v===null) return null;
+      if(v <= 8) return 3;
+      if(v >= 9 && v <= 11) return 1;
+      if(v >= 12 && v <= 20) return 0;
+      if(v >= 21 && v <= 24) return 2;
+      if(v >= 25) return 3;
+      return null;
+    }
+
+    function scoreSpO2Scale1(v){
+      if(v===null) return null;
+      if(v <= 91) return 3;
+      if(v >= 92 && v <= 93) return 2;
+      if(v >= 94 && v <= 95) return 1;
+      if(v >= 96) return 0;
+      return null;
+    }
+
+    // NEWS2 SpO2 Scale 2 (for hypercapnic failure)
+    function scoreSpO2Scale2(v){
+      if(v===null) return null;
+      if(v <= 83) return 3;
+      if(v >= 84 && v <= 85) return 2;
+      if(v >= 86 && v <= 87) return 1;
+      if(v >= 88 && v <= 92) return 0;
+      if(v >= 93 && v <= 94) return 1;
+      if(v >= 95 && v <= 96) return 2;
+      if(v >= 97) return 3;
+      return null;
+    }
+
+    function scoreSupplementalO2(val){
+      return val === 'yes' ? 2 : 0; // 2 points if receiving supplemental O2
+    }
+
+    function scoreTemp(v){
+      if(v===null) return null;
+      if(v <= 35.0) return 3;
+      if(v > 35.0 && v <= 36.0) return 1;
+      if(v > 36.0 && v <= 38.0) return 0;
+      if(v > 38.0 && v <= 39.0) return 1;
+      if(v > 39.0) return 2;
+      return null;
+    }
+
+    function scoreSBP(v){
+      if(v===null) return null;
+      if(v <= 90) return 3;
+      if(v >= 91 && v <= 100) return 2;
+      if(v >= 101 && v <= 110) return 1;
+      if(v >= 111 && v <= 219) return 0;
+      if(v >= 220) return 3;
+      return null;
+    }
+
+    function scoreHR(v){
+      if(v===null) return null;
+      if(v <= 40) return 3;
+      if(v >= 41 && v <= 50) return 1;
+      if(v >= 51 && v <= 90) return 0;
+      if(v >= 91 && v <= 110) return 1;
+      if(v >= 111 && v <= 130) return 2;
+      if(v >= 131) return 3;
+      return null;
+    }
+
+    function scoreConsciousness(level, newConfusion){
+      // In NEWS2, any of V/P/U scores 3. New confusion (C) scores 3 even if Alert.
+      if(newConfusion) return 3;
+      if(level !== 'A') return 3;
+      return 0;
+    }
+
+    function bandFromScore(total, anyThree){
+      if(total >= 7) return {label:'High risk', css:'high'};
+      if(total >= 5 || anyThree) return {label:'Medium risk', css:'med'};
+      return {label:'Low risk', css:'low'};
+    }
+
+    function calc(){
+      els.errors.textContent = '';
+      const rr = clampNum(els.rr.value);
+      const spo2 = clampNum(els.spo2.value);
+      const temp = clampNum(els.temp.value);
+      const sbp = clampNum(els.sbp.value);
+      const hr = clampNum(els.hr.value);
+      const loc = els.loc.value;
+      const confusion = els.confusion.checked;
+      const o2 = els.o2.value;
+
+      const missing = [];
+      if(rr===null) missing.push('Respiratory rate');
+      if(spo2===null) missing.push('SpO₂');
+      if(temp===null) missing.push('Temperature');
+      if(sbp===null) missing.push('Systolic BP');
+      if(hr===null) missing.push('Heart rate');
+      if(missing.length){
+        els.errors.textContent = `Please enter: ${missing.join(', ')}.`;
+        return;
+      }
+
+      const useScale2 = els.scaleToggle.checked;
+
+      const scores = {
+        RR: scoreRR(rr),
+        SpO2: useScale2 ? scoreSpO2Scale2(spo2) : scoreSpO2Scale1(spo2),
+        O2: scoreSupplementalO2(o2),
+        Temp: scoreTemp(temp),
+        SBP: scoreSBP(sbp),
+        HR: scoreHR(hr),
+        CONC: scoreConsciousness(loc, confusion)
+      };
+
+      // Build breakdown chips
+      els.breakdown.innerHTML = '';
+      const labels = {
+        RR: `Resp rate: ${rr}/min`,
+        SpO2: `SpO₂: ${spo2}% (Scale ${useScale2?2:1})`,
+        O2: `Supplemental O₂: ${o2==='yes'?'Yes (+2)':'No'}`,
+        Temp: `Temp: ${temp.toFixed(1)}°C`,
+        SBP: `Systolic BP: ${sbp} mmHg`,
+        HR: `Heart rate: ${hr}/min`,
+        CONC: `Consciousness: ${confusion?'New confusion (C)':'AVPU '+els.loc.value}`
+      };
+
+      Object.entries(scores).forEach(([k,v])=>{
+        const chip = document.createElement('span');
+        chip.className = 'chip';
+        chip.textContent = `${labels[k]} — ${v} pt${v===1?'':'s'}`;
+        els.breakdown.appendChild(chip);
+      });
+
+      const total = Object.values(scores).reduce((a,b)=>a + (b ?? 0), 0);
+      els.total.textContent = total;
+
+      const anyThree = Object.values(scores).some(v=>v===3);
+      const band = bandFromScore(total, anyThree);
+      els.band.className = `badge ${band.css}`;
+      els.band.textContent = band.label;
+
+      els.flag.textContent = anyThree ? 'At least one parameter scores 3 – escalate per NEWS2.' : 'No individual parameter scores 3.';
+    }
+
+    function resetAll(){
+      els.rr.value = '';
+      els.spo2.value = '';
+      els.o2.value = 'no';
+      els.temp.value = '';
+      els.sbp.value = '';
+      els.hr.value = '';
+      els.loc.value = 'A';
+      els.confusion.checked = false;
+      els.errors.textContent = '';
+      els.total.textContent = '0';
+      els.band.className = 'badge low';
+      els.band.textContent = 'Low risk';
+      els.breakdown.innerHTML = '';
+      els.flag.textContent = 'No individual parameter scores 3.';
+    }
+
+    els.calc.addEventListener('click', calc);
+    els.reset.addEventListener('click', resetAll);
+    els.print.addEventListener('click', ()=> window.print());
+    els.scaleToggle.addEventListener('change', ()=>{
+      els.scaleName.textContent = els.scaleToggle.checked ? '2' : '1';
+    });
+
+    // Allow Enter key to calculate
+    document.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter') calc();
+    });
+  </script>
+</body>
+</html>
